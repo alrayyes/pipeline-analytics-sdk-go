@@ -1077,7 +1077,7 @@ type Repo struct {
 	Identifier      string          `json:"identifier"`
 	IngestionStatus IngestionStatus `json:"ingestionStatus"`
 
-	// IngestionStatusReason Set when ingestionStatus is degraded.
+	// IngestionStatusReason Set when ingestionStatus is degraded. A token the forge's error repeats reads "[redacted]".
 	IngestionStatusReason *string `json:"ingestionStatusReason,omitempty"`
 
 	// TokenMasked The stored token's display form, e.g. "****1234" (forge-ingestion/spec.md's "Credential storage" -- never the full value).

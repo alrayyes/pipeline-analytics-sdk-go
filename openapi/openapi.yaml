@@ -1699,7 +1699,7 @@ components:
           $ref: "#/components/schemas/IngestionStatus"
         ingestionStatusReason:
           type: string
-          description: Set when ingestionStatus is degraded.
+          description: 'Set when ingestionStatus is degraded. A token the forge''s error repeats reads "[redacted]".'
 
     RepoList:
       type: object
