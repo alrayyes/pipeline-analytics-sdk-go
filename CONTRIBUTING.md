@@ -85,6 +85,21 @@ keep an open release pull request with the next version and changelog;
 merging that pull request tags the release. There's no separate build step
 — a tagged commit is what `go get` resolves.
 
+## Dependabot merges
+
+Dependabot pull requests arm auto-merge themselves, under `RELEASE_TOKEN`. A
+merge made with the default `GITHUB_TOKEN` starts no workflows, so `main` would
+get no CI run and a `fix:` bump no release. A run that Dependabot triggers can't
+read Actions secrets, so the repository holds `RELEASE_TOKEN` twice: under
+Settings → Secrets and variables → Actions, and again under Dependabot. Rotate
+both together.
+
+`.github/scripts/auto-merge-token.test.sh` runs in the `changes` job. It fails
+when a `*auto-merge.yml` workflow has no `gh pr merge` or `gh api …/merge` step
+it recognises, or when such a step doesn't set `GH_TOKEN` to `RELEASE_TOKEN`. It
+reads text, not YAML, so it guards against the usual slip and proves nothing
+more.
+
 ## Branching
 
 Every change lands through a pull request; nothing is pushed straight to

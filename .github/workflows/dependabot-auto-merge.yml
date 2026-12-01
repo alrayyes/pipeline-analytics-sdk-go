@@ -2,16 +2,17 @@ name: Auto-merge Dependabot PR
 
 on: pull_request
 
-permissions:
-  contents: write
-  pull-requests: write
+# The merge runs under RELEASE_TOKEN, so the workflow's own token needs nothing.
+permissions: {}
 
 jobs:
   auto-merge:
     if: github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
+      # RELEASE_TOKEN, held as a Dependabot secret: a push made with GITHUB_TOKEN
+      # starts no workflows, so main would get no CI run or release.
       - run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
