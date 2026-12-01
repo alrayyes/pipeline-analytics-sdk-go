@@ -3,9 +3,11 @@
 # RELEASE_TOKEN. A push made with GITHUB_TOKEN starts no workflows, so a merge
 # armed with it runs neither CI nor Release on main (#119).
 #
-# Runs in the always-on `changes` job. It reads the workflow as text, one step
-# at a time (a step starts `      - `, a job at two spaces): a step that merges
-# has to set GH_TOKEN itself, in `env`, and not reassign it in its script.
+# Runs in the always-on `changes` job. It reads the workflow as text, one item
+# of a `steps:` list at a time: a step that merges has to set GH_TOKEN to the
+# secret and not assign it in its script. Every *auto-merge.yml has to hold a
+# merge it recognises. It guards against the usual slip and is no proof: it
+# doesn't parse YAML or follow a script.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,8 +23,17 @@ for file in "$dir"/*.yml "$dir"/*.yaml; do
       if (merge) print (token && !override ? "ok" : "bad"), start
       merge = token = override = 0
     }
-    /^      - / || /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { flush(); start = NR }
-    /^[[:space:]]*#/ { next }
+    /^[[:space:]]*$/ || /^[[:space:]]*#/ { next }
+    { match($0, /^ */); depth = RLENGTH }
+    /^ *steps:[[:space:]]*(#.*)?$/ { flush(); want = 1; item = -1; next }
+    # The first item after `steps:` sets the indent that separates the steps.
+    want && /^ *- / { want = 0; item = depth; start = NR }
+    item >= 0 && depth <= item {
+      flush()
+      if (depth == item && /^ *- /) start = NR
+      else item = -1
+    }
+    item < 0 { next }
     # Joins a command split with a trailing backslash.
     /\\$/ { held = held substr($0, 1, length($0) - 1) " "; next }
     { line = held $0; held = "" }
@@ -31,7 +42,13 @@ for file in "$dir"/*.yml "$dir"/*.yaml; do
     line ~ /^[[:space:]]*GH_TOKEN:[[:space:]]*\$\{\{[[:space:]]*secrets\.RELEASE_TOKEN[[:space:]]*\}\}[[:space:]]*$/ { token = 1 }
     END { flush() }
   ' "$file")"
-  [ -n "$steps" ] || continue
+  if [ -z "$steps" ]; then
+    if [[ "$file" == *auto-merge.y*ml ]]; then
+      echo "FAIL: $(basename "$file"): no merge step this check recognises"
+      failures=$((failures + 1))
+    fi
+    continue
+  fi
   merging=$((merging + 1))
 
   bad="$(awk '$1 == "bad" { printf "%s%s", sep, $2; sep = ", " }' <<<"$steps")"
