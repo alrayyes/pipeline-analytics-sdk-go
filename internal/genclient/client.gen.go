@@ -1326,6 +1326,18 @@ type StepQuarantine struct {
 	Quarantined bool        `json:"quarantined"`
 }
 
+// TokenReplacement defines model for TokenReplacement.
+type TokenReplacement struct {
+	Identifier string `json:"identifier"`
+
+	// Reason Why the repository kept its old token: the forge's error, with the token redacted. Absent when replaced.
+	Reason *string `json:"reason,omitempty"`
+
+	// Replaced False when the repository kept its old token.
+	Replaced bool   `json:"replaced"`
+	RepoId   string `json:"repoId"`
+}
+
 // Trend defines model for Trend.
 type Trend struct {
 	// P50 Seconds. Present on a duration trend.
@@ -1902,6 +1914,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /api/forge-tokens/{tokenId} (the `DeleteForgeToken` operationId).
 	DeleteForgeToken(ctx context.Context, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyForgeToken Replace the token of tracked repositories with a saved one
+	//
+	// Session-only. Gives the saved token to every repository tracked on its forge and, for Forgejo, its instance. The forge is asked for each repository and its workflow runs with the token first, and one it refuses either for keeps its old token. Write permission isn't checked. Webhooks, webhook secrets and stored history are left alone. The next reconciliation uses the new token. A repository untracked while the request runs is left out of the results.
+	//
+	// Corresponds with POST /api/forge-tokens/{tokenId}/apply (the `ApplyForgeToken` operationId).
+	ApplyForgeToken(ctx context.Context, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFailureInsights Failure aggregates over a window -- pass rate, MTTR, failure distribution, root-cause groups
 	//
@@ -2505,6 +2524,23 @@ func (c *Client) SaveForgeToken(ctx context.Context, body SaveForgeTokenJSONRequ
 // Corresponds with DELETE /api/forge-tokens/{tokenId} (the `DeleteForgeToken` operationId).
 func (c *Client) DeleteForgeToken(ctx context.Context, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteForgeTokenRequest(c.Server, tokenId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyForgeToken Replace the token of tracked repositories with a saved one
+//
+// Session-only. Gives the saved token to every repository tracked on its forge and, for Forgejo, its instance. The forge is asked for each repository and its workflow runs with the token first, and one it refuses either for keeps its old token. Write permission isn't checked. Webhooks, webhook secrets and stored history are left alone. The next reconciliation uses the new token. A repository untracked while the request runs is left out of the results.
+//
+// Corresponds with POST /api/forge-tokens/{tokenId}/apply (the `ApplyForgeToken` operationId).
+func (c *Client) ApplyForgeToken(ctx context.Context, tokenId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyForgeTokenRequest(c.Server, tokenId)
 	if err != nil {
 		return nil, err
 	}
@@ -3712,6 +3748,40 @@ func NewDeleteForgeTokenRequest(server string, tokenId string) (*http.Request, e
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewApplyForgeTokenRequest constructs an http.Request for the ApplyForgeToken method
+func NewApplyForgeTokenRequest(server string, tokenId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "tokenId", tokenId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/forge-tokens/%s/apply", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -5595,6 +5665,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/forge-tokens/{tokenId} (the `DeleteForgeToken` operationId).
 	DeleteForgeTokenWithResponse(ctx context.Context, tokenId string, reqEditors ...RequestEditorFn) (*DeleteForgeTokenResponse, error)
 
+	// ApplyForgeTokenWithResponse Replace the token of tracked repositories with a saved one
+	//
+	// Session-only. Gives the saved token to every repository tracked on its forge and, for Forgejo, its instance. The forge is asked for each repository and its workflow runs with the token first, and one it refuses either for keeps its old token. Write permission isn't checked. Webhooks, webhook secrets and stored history are left alone. The next reconciliation uses the new token. A repository untracked while the request runs is left out of the results.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/forge-tokens/{tokenId}/apply (the `ApplyForgeToken` operationId).
+	ApplyForgeTokenWithResponse(ctx context.Context, tokenId string, reqEditors ...RequestEditorFn) (*ApplyForgeTokenResponse, error)
+
 	// GetFailureInsightsWithResponse Failure aggregates over a window -- pass rate, MTTR, failure distribution, root-cause groups
 	//
 	// Backs the failure overview and root-cause views. "Stage" means step: forges expose workflows, jobs and steps but no stage taxonomy, so the distribution and the groups are by failing step name. `passRateDelta` compares against the preceding window of equal length. Failure categories are heuristic (step conclusion and name), never log-derived; a failure no rule matches is `uncategorised`.
@@ -6702,6 +6781,65 @@ func (r DeleteForgeTokenResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteForgeTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApplyForgeTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Results []TokenReplacement `json:"results"`
+	}
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyForgeTokenResponse) GetJSON200() *struct {
+	Results []TokenReplacement `json:"results"`
+} {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ApplyForgeTokenResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ApplyForgeTokenResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyForgeTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyForgeTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyForgeTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyForgeTokenResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8676,6 +8814,21 @@ func (c *ClientWithResponses) DeleteForgeTokenWithResponse(ctx context.Context, 
 	return ParseDeleteForgeTokenResponse(rsp)
 }
 
+// ApplyForgeTokenWithResponse Replace the token of tracked repositories with a saved one
+//
+// Session-only. Gives the saved token to every repository tracked on its forge and, for Forgejo, its instance. The forge is asked for each repository and its workflow runs with the token first, and one it refuses either for keeps its old token. Write permission isn't checked. Webhooks, webhook secrets and stored history are left alone. The next reconciliation uses the new token. A repository untracked while the request runs is left out of the results.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/forge-tokens/{tokenId}/apply (the `ApplyForgeToken` operationId).
+func (c *ClientWithResponses) ApplyForgeTokenWithResponse(ctx context.Context, tokenId string, reqEditors ...RequestEditorFn) (*ApplyForgeTokenResponse, error) {
+	rsp, err := c.ApplyForgeToken(ctx, tokenId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyForgeTokenResponse(rsp)
+}
+
 // GetFailureInsightsWithResponse Failure aggregates over a window -- pass rate, MTTR, failure distribution, root-cause groups
 //
 // Backs the failure overview and root-cause views. "Stage" means step: forges expose workflows, jobs and steps but no stage taxonomy, so the distribution and the groups are by failing step name. `passRateDelta` compares against the preceding window of equal length. Failure categories are heuristic (step conclusion and name), never log-derived; a failure no rule matches is `uncategorised`.
@@ -9814,6 +9967,48 @@ func ParseDeleteForgeTokenResponse(rsp *http.Response) (*DeleteForgeTokenRespons
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApplyForgeTokenResponse parses an HTTP response from a ApplyForgeTokenWithResponse call
+func ParseApplyForgeTokenResponse(rsp *http.Response) (*ApplyForgeTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyForgeTokenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Results []TokenReplacement `json:"results"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

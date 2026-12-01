@@ -263,6 +263,48 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/forge-tokens/{tokenId}/apply:
+    post:
+      operationId: applyForgeToken
+      x-agent-excluded: "saved forge tokens are secrets managed by a person in a session, never by an agent"
+      summary: Replace the token of tracked repositories with a saved one
+      description: >
+        Session-only. Gives the saved token to every repository tracked on its
+        forge and, for Forgejo, its instance. The forge is asked for each
+        repository and its workflow runs with the token first, and one it
+        refuses either for keeps its old token. Write permission isn't
+        checked. Webhooks, webhook secrets and stored history are left alone.
+        The next reconciliation uses the new token. A repository untracked
+        while the request runs is left out of the results.
+      tags: [repos]
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: >
+            What happened to each repository, ordered by identifier. Empty
+            when none is tracked on that forge and instance.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TokenReplacement"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/repos/identifiers:
     get:
       operationId: listRepoIdentifiers
@@ -1729,6 +1771,24 @@ components:
         tokenMasked:
           type: string
           description: Last four characters only, e.g. "****1234". The token is never returned.
+
+    TokenReplacement:
+      type: object
+      required: [repoId, identifier, replaced]
+      properties:
+        repoId:
+          type: string
+        identifier:
+          type: string
+          example: alrayyes/pipeline-analytics
+        replaced:
+          type: boolean
+          description: False when the repository kept its old token.
+        reason:
+          type: string
+          description: >
+            Why the repository kept its old token: the forge's error, with the
+            token redacted. Absent when replaced.
 
     SaveForgeTokenRequest:
       type: object
