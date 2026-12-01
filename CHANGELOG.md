@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.24.2](https://github.com/alrayyes/pipeline-analytics-sdk-go/compare/v1.24.1...v1.24.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* bump github.com/oapi-codegen/runtime ([#113](https://github.com/alrayyes/pipeline-analytics-sdk-go/issues/113)) ([8110791](https://github.com/alrayyes/pipeline-analytics-sdk-go/commit/811079134c5fea8fadbf733862a13a3282c5d6a8))
+* bump github.com/oapi-codegen/runtime ([#116](https://github.com/alrayyes/pipeline-analytics-sdk-go/issues/116)) ([109f541](https://github.com/alrayyes/pipeline-analytics-sdk-go/commit/109f541c8860b584fca2c3c81ac183f57396157a))
+
 ## [1.24.1](https://github.com/alrayyes/pipeline-analytics-sdk-go/compare/v1.24.0...v1.24.1) (2026-11-16)
 
 
