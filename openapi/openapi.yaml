@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: pipeline-analytics API
   # x-release-please-start-version
-  version: "0.95.0"
+  version: "0.95.1"
   # x-release-please-end-version
   description: >
     Self-hosted CI pipeline analytics for GitHub Actions and Forgejo Actions.
