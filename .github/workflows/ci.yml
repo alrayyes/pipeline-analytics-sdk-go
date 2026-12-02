@@ -130,6 +130,8 @@ jobs:
         run: ./.github/scripts/auto-merge-token.test.sh
       - name: A failed diff fails the changes job
         run: ./.github/scripts/changes-diff.test.sh
+      - name: test the hook tool runner
+        run: ./scripts/test-hook-tool.sh
       - id: groups
         env:
           EVENT: ${{ github.event_name }}
