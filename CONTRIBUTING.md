@@ -11,7 +11,9 @@
 - [lefthook](https://github.com/evilmartians/lefthook) and
   [bun](https://bun.sh) (for commitlint). `bun install` then
   `lefthook install` once, after cloning.
-- [gitleaks](https://github.com/gitleaks/gitleaks) on your `PATH`. The
+- [Docker](https://www.docker.com/), for gitleaks: the hooks run it from the image
+  pinned in `.github/gitleaks/Dockerfile` through `scripts/hook-tool.sh`, so nothing
+  else is installed and the hook fails if Docker is missing. The
   pre-commit hook scans the staged changes and the pre-push hook scans the
   whole history. The `gitleaks` workflow does the same on every pull request
   and push to `main`, and is never path-filtered.
