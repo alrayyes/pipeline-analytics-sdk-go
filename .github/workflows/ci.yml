@@ -188,12 +188,37 @@ jobs:
   # on a push to main only, so a red run publishes nothing. `coverage`
   # (Codecov) is left out on purpose: a missing CODECOV_TOKEN must not
   # block the reports.
-  pages-deploy:
-    name: deploy reports
+  #
+  # Two jobs, as GitHub's own Pages workflow has them. With upload and deploy
+  # in one job, deploy-pages listed the run's artifacts straight after the
+  # upload and sometimes found none (#128), and rerunning that job uploaded a
+  # second `github-pages` artifact and failed on the pair. A separate deploy
+  # job starts after the upload has settled, and rerunning it reuses the
+  # artifact.
+  pages-build:
+    name: build reports
     needs: [test, contract, lint, govulncheck, generated-code-is-fresh]
     if: >-
       !failure() && !cancelled() &&
       github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reports
+      - name: Assemble reports
+        run: ./scripts/build-reports.sh _site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  pages-deploy:
+    name: deploy reports
+    needs: pages-build
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -207,15 +232,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: reports
-      - name: Assemble reports
-        run: ./scripts/build-reports.sh _site
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: _site
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
       - name: Prove the live URL serves Cobertura

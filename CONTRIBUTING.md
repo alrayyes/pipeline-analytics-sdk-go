@@ -47,9 +47,9 @@ check by hand, run the `govulncheck` command from the build list above.
 
 `scripts/build-reports.sh` turns `coverage.out` and `junit.xml` into the
 published report layout; `scripts/build-reports.test.sh` checks it and runs
-in the `test` job. The `pages-deploy` job in `ci.yml` publishes the result
-on a push to `main`, after every required job is green. It needs GitHub
-Pages set to the "GitHub Actions" source in the repo's settings.
+in the `test` job. The `pages-build` and `pages-deploy` jobs in `ci.yml`
+publish the result on a push to `main`, after every required job is green.
+It needs GitHub Pages set to the "GitHub Actions" source in the repo's settings.
 
 ## Regenerating the client
 
