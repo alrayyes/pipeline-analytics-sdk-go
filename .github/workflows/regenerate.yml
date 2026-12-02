@@ -48,12 +48,17 @@ jobs:
         # already knows what's actually breaking; a hand-rolled heuristic
         # would just be a worse copy of it.
         run: |
+          # info.version is pipeline-analytics' release number, not part of
+          # its contract: blank it on both sides so a release-only spec
+          # change doesn't read as a contract change and cut an SDK release.
+          sed '0,/^  version:.*/s//  version: "0"/' /tmp/openapi-before.yaml > /tmp/spec-before.yaml
+          sed '0,/^  version:.*/s//  version: "0"/' openapi/openapi.yaml > /tmp/spec-after.yaml
           set +e
-          oasdiff breaking /tmp/openapi-before.yaml openapi/openapi.yaml \
+          oasdiff breaking /tmp/spec-before.yaml /tmp/spec-after.yaml \
             --fail-on ERR > /tmp/oasdiff-breaking.txt 2>&1
           breaking=$?
           set -e
-          diff_json=$(oasdiff diff /tmp/openapi-before.yaml openapi/openapi.yaml -f json)
+          diff_json=$(oasdiff diff /tmp/spec-before.yaml /tmp/spec-after.yaml -f json)
 
           {
             echo "message<<COMMIT_MSG_EOF"
@@ -67,7 +72,7 @@ jobs:
             elif [ -n "$diff_json" ]; then
               echo "feat(spec): regenerate client from pipeline-analytics openapi.yaml"
             else
-              echo "fix(spec): regenerate client from pipeline-analytics openapi.yaml"
+              echo "chore(spec): regenerate client from pipeline-analytics openapi.yaml"
             fi
             echo "COMMIT_MSG_EOF"
           } >> "$GITHUB_OUTPUT"
