@@ -69,7 +69,7 @@ jobs:
               echo "narrowed something a client may depend on:"
               echo
               cat /tmp/oasdiff-breaking.txt
-            elif [ -n "$diff_json" ]; then
+            elif [ -n "$diff_json" ] && [ "$diff_json" != "{}" ]; then
               echo "feat(spec): regenerate client from pipeline-analytics openapi.yaml"
             else
               echo "chore(spec): regenerate client from pipeline-analytics openapi.yaml"
