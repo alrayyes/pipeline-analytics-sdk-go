@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.27.0](https://github.com/alrayyes/pipeline-analytics-sdk-go/compare/v1.26.0...v1.27.0) (2026-12-02)
+
+
+### Features
+
+* **spec:** regenerate client from pipeline-analytics openapi.yaml ([#133](https://github.com/alrayyes/pipeline-analytics-sdk-go/issues/133)) ([f5a8bcc](https://github.com/alrayyes/pipeline-analytics-sdk-go/commit/f5a8bcc880753d348a0601bd36fc72b325fb7498))
+* **spec:** regenerate client from pipeline-analytics openapi.yaml ([#137](https://github.com/alrayyes/pipeline-analytics-sdk-go/issues/137)) ([274b4cb](https://github.com/alrayyes/pipeline-analytics-sdk-go/commit/274b4cb803de665d1eb128468d6a288ac856c17a))
+
 ## [1.26.0](https://github.com/alrayyes/pipeline-analytics-sdk-go/compare/v1.25.0...v1.26.0) (2026-12-01)
 
 
